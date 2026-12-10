@@ -9,8 +9,6 @@
   [s appendFormat:@"bundle: %@\nhome: %@\n", NSBundle.mainBundle.bundleIdentifier, NSHomeDirectory()];
   id<MTLDevice> d = MTLCreateSystemDefaultDevice();
   [s appendFormat:@"default device: %@\n", d ? d.name : @"NIL"];
-  NSArray *all = MTLCopyAllDevices();
-  [s appendFormat:@"all devices: %lu\n", (unsigned long)all.count];
   if (d) {
     for (int f = 1001; f <= 1009; f++)
       [s appendFormat:@"family %d: %d\n", f, (int)[d supportsFamily:(MTLGPUFamily)f]];

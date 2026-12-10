@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir -p P.app
-          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -framework Foundation -framework UIKit -framework Metal -framework QuartzCore tools/probe/main.m -o P.app/P
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -framework Foundation -framework UIKit -framework Metal -framework QuartzCore -framework CoreGraphics tools/probe/main.m -o P.app/P
           cat > P.app/Info.plist <<'PL'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

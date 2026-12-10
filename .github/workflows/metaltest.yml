@@ -6,7 +6,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -framework Foundation -framework Metal tools/mtltest.m -o mtltest
-          file mtltest
+          mkdir -p P.app
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -framework Foundation -framework UIKit -framework Metal -framework QuartzCore tools/probe/main.m -o P.app/P
+          cat > P.app/Info.plist <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>P</string>
+          <key>CFBundleIdentifier</key><string>fr.alex.metalprobe</string>
+          <key>CFBundleName</key><string>MetalProbe</string>
+          <key>CFBundleDisplayName</key><string>MetalProbe</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>CFBundleShortVersionString</key><string>1.0</string>
+          <key>MinimumOSVersion</key><string>15.0</string>
+          <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+          <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+          <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+          </dict></plist>
+          PL
+          zip -qr MetalProbe.zip P.app
       - uses: actions/upload-artifact@v4
-        with: { name: mtltest, path: mtltest }
+        with: { name: probe, path: MetalProbe.zip }

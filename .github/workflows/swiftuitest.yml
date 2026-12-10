@@ -1,0 +1,35 @@
+name: Test SwiftUI
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilation
+        run: |
+          mkdir -p TestCuisine.app
+          xcrun -sdk iphoneos swiftc -target arm64-apple-ios15.0 -parse-as-library -O \
+            tools/swiftuitest/main.swift -o TestCuisine.app/TestCuisine
+          cat > TestCuisine.app/Info.plist <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>TestCuisine</string>
+          <key>CFBundleIdentifier</key><string>fr.alex.testcuisine</string>
+          <key>CFBundleName</key><string>TestCuisine</string>
+          <key>CFBundleDisplayName</key><string>Test SwiftUI</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>CFBundleShortVersionString</key><string>1.0</string>
+          <key>MinimumOSVersion</key><string>15.0</string>
+          <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+          <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+          <key>UILaunchScreen</key><dict/>
+          <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+          <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+          </dict></plist>
+          PL
+          plutil -lint TestCuisine.app/Info.plist
+          zip -qr TestCuisine.zip TestCuisine.app
+      - uses: actions/upload-artifact@v4
+        with: { name: testcuisine, path: TestCuisine.zip }

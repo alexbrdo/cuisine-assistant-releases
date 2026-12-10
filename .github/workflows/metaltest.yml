@@ -1,0 +1,12 @@
+name: Metal test
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -fobjc-arc -framework Foundation -framework Metal tools/mtltest.m -o mtltest
+          file mtltest
+      - uses: actions/upload-artifact@v4
+        with: { name: mtltest, path: mtltest }

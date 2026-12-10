@@ -1,0 +1,100 @@
+# Compile Assistant cuisine (iPad) et publie le .ipa ici (depot PUBLIC = minutes et
+# stockage gratuits et illimites). Le code reste dans le depot PRIVE
+# alexbrdo/cuisine-assistant : il est recupere le temps de la compilation avec le jeton
+# RELEASES_TOKEN (lecture seule) et n'est jamais copie dans ce depot.
+#
+# Lancement a la main : Actions > Build > Run workflow (ref = main ou une etiquette v*).
+# Secret de CE depot : RELEASES_TOKEN (lecture du depot prive). Aucune cle d'API dans l'appli.
+name: Build
+run-name: Build ${{ inputs.ref }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Etiquette ou branche du depot prive (ex. v1.0.0, ou main)"
+        required: true
+        default: main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ inputs.ref }}
+  cancel-in-progress: true
+
+env:
+  SRC_REPO: alexbrdo/cuisine-assistant
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      name: ${{ steps.v.outputs.name }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASES_TOKEN }}
+          path: src
+      - name: Version et brouillon de la version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          full=$(grep -m1 '^version' src/pubspec.yaml | cut -d' ' -f2)
+          name=${full%%+*}; build=${full##*+}; tag="v$name-$build"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          git -C src log -1 --format=%B | grep -v -e '^Co-Authored-By' -e '^Claude-Session' > notes.txt
+          gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft \
+            --title "Assistant cuisine $name" --notes-file notes.txt
+
+  ios:
+    needs: prepare
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASES_TOKEN }}
+      - name: Xcode le plus recent
+        run: |
+          x=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | tail -n 1)
+          if [ -n "$x" ]; then sudo xcode-select -s "$x"; fi
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter test
+      - name: Compilation iOS non signee (iPad jailbreake, signature par ldid)
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=APP_VERSION=$(grep -m1 '^version' pubspec.yaml | cut -d' ' -f2)
+      - name: .ipa et envoi dans la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Assistant-cuisine.ipa Payload
+          gh release upload "${{ needs.prepare.outputs.tag }}" Assistant-cuisine.ipa -R "$GITHUB_REPOSITORY" --clobber
+
+  publish:
+    needs: [prepare, ios]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - name: Publication
+        run: |
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
+          # On garde les 5 dernieres versions (triees par date de PUBLICATION)
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt,isDraft \
+            -q 'map(select(.isDraft | not)) | sort_by(.publishedAt) | reverse | .[5:] | .[].tagName' |
+            xargs -r -n1 gh release delete -R "$GITHUB_REPOSITORY" --yes --cleanup-tag
